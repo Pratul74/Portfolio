@@ -71,3 +71,8 @@ desktop.ini
 .vercel/
 .netlify/
 .firebase/
+
+# NEON PROTOCOL — Private internal documentation
+/docs/
+/AGENTS.md
+/MASTER_PROMPT.md
