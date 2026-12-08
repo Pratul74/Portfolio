@@ -1,5 +1,5 @@
-import express from" express";
-import healthRoutes from "./routes/health.routes";
+import express from "express";
+import healthRoutes from "./routes/health.routes.js";
 
 const app = express();
 
