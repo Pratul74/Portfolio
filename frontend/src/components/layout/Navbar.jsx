@@ -64,6 +64,7 @@ export default function Navbar() {
   const audioRef = useRef(null);
   const sfxRef = useRef(sfx);
   const pulseTimer = useRef(0);
+  const menuButtonRef = useRef(null);
   sfxRef.current = sfx;
 
   useEffect(() => {
@@ -112,7 +113,6 @@ export default function Navbar() {
       beep("triangle", 680, 680, 0.07, 0.05);
       beep("triangle", 920, 920, 0.1, 0.05, 0.07);
     },
-    terminal: () => beep("sawtooth", 220, 560, 0.1, 0.035),
     menu: () => beep("square", 300, 520, 0.07, 0.03),
   };
 
@@ -212,13 +212,6 @@ export default function Navbar() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-
   useEffect(() => () => clearTimeout(pulseTimer.current), []);
 
   const goTo = (id) => {
@@ -237,6 +230,13 @@ export default function Navbar() {
     <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-3 font-tech sm:px-4">
       <nav
         aria-label="Primary"
+        onKeyDown={(event) => {
+          if (open && event.key === "Escape" && !event.target.closest("dialog")) {
+            event.preventDefault();
+            setOpen(false);
+            menuButtonRef.current?.focus();
+          }
+        }}
         className={`pointer-events-auto relative w-full max-w-6xl origin-top perspective-[1400px] transition-[margin] duration-300 motion-safe:animate-nv-boot ${
           scrolled ? "mt-2" : "mt-4"
         }`}
@@ -248,7 +248,7 @@ export default function Navbar() {
           className="relative transform-3d rounded-full border border-nv-lo/50 shadow-nv-pill transition-[box-shadow,border-color] duration-300 data-[scrolled=true]:border-nv/75 data-[scrolled=true]:shadow-nv-pill-hot"
         >
           <div
-            className="absolute inset-0 overflow-hidden rounded-[inherit] bg-[#160b04]/78 backdrop-blur-[14px]"
+            className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] bg-[#160b04]/78 backdrop-blur-[14px]"
             aria-hidden="true"
           >
             <div className="absolute inset-0 bg-[repeating-linear-gradient(0deg,rgba(0,0,0,.28)_0_1px,transparent_1px_3px)]" />
@@ -260,7 +260,7 @@ export default function Navbar() {
             />
           </div>
 
-          <div className="relative flex translate-z-4 items-center justify-between gap-3 p-2">
+          <div className="relative flex translate-z-4 items-center justify-between gap-1 p-2 sm:gap-3">
             <a
               href="#home"
               className={`group/logo flex items-center gap-1 rounded-full px-[.9rem] py-[.4rem] no-underline transition-transform duration-150 hover:scale-[1.04] active:scale-[.96] ${FOCUS_RING}`}
@@ -346,26 +346,14 @@ export default function Navbar() {
                 </span>
               </button>
 
-              <a
-                href="#system-status"
-                className={`${ICON_BTN} hidden lg:flex`}
-                aria-label="Open terminal"
-                onClick={sounds.terminal}
-                onPointerEnter={hoverSound}
-              >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                <span className={TIP} aria-hidden="true">TERMINAL</span>
-              </a>
-
-              <div className="hidden pl-1 xl:block">
+              <div className="hidden pl-1 lg:block">
                 <SystemStatus />
               </div>
 
               <button
+                ref={menuButtonRef}
                 type="button"
-                className={`${ICON_BTN} flex lg:hidden`}
+                className={`${ICON_BTN} flex min-h-11 min-w-11 lg:hidden`}
                 onClick={() => {
                   sounds.menu();
                   setOpen((o) => !o);
@@ -386,13 +374,14 @@ export default function Navbar() {
 
         <div
           id="nv-menu"
+          inert={!open}
           className={`grid lg:hidden motion-reduce:[transition-duration:.01s]! ${
             open
               ? "visible mt-2 grid-rows-[1fr] [transition:grid-template-rows_.35s_ease,margin-top_.35s_ease,visibility_0s_linear_0s]"
               : "invisible mt-0 grid-rows-[0fr] [transition:grid-template-rows_.35s_ease,margin-top_.35s_ease,visibility_0s_linear_.35s]"
           }`}
         >
-          <div className="overflow-hidden rounded-[1.25rem]">
+          <div className="max-h-[calc(100dvh-5.5rem)] min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[1.25rem]">
             <div className="relative rounded-[1.25rem] border border-nv/35 bg-[#0e0703]/92 p-2 shadow-nv-panel backdrop-blur-[14px]">
               <ul className="m-0 flex list-none flex-col gap-1 p-0">
                 {LINKS.map(({ id, num, label, tag }) => (
@@ -413,19 +402,6 @@ export default function Navbar() {
                     </a>
                   </li>
                 ))}
-                <li>
-                  <a
-                    href="#system-status"
-                    className={M_LINK}
-                    onClick={() => {
-                      sounds.terminal();
-                      setOpen(false);
-                    }}
-                  >
-                    <span>&gt; TERMINAL</span>
-                    <small className="text-[10px] text-nv-lo">[OPEN]</small>
-                  </a>
-                </li>
                 <li className="px-3 py-2">
                   <SystemStatus />
                 </li>
