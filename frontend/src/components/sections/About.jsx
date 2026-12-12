@@ -1,4 +1,5 @@
 import React from "react";
+import { contactEmail } from "../../content/contact";
 
 const CARDS = [
   {
@@ -93,8 +94,6 @@ const LINKS = [
   },
   {
     label: "RESUME",
-    href: "/Pratul_Kumar_Resume_v1.pdf",
-    external: true,
     icon: (
       <Icon>
         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8" />
@@ -103,7 +102,7 @@ const LINKS = [
   },
   {
     label: "EMAIL",
-    href: "mailto:pratulkumar2003@gmail.com",
+    href: `mailto:${contactEmail}`,
     external: false,
     icon: (
       <Icon>
@@ -134,7 +133,7 @@ function Card({ id, title, hot = false, children }) {
 
 export default function About() {
   return (
-    <section className="relative px-4 py-24 text-zinc-200" id="about">
+    <section className="relative px-4 py-24 text-zinc-200">
       <div className="mx-auto mb-10 max-w-6xl">
         <h2 className="text-3xl pixel leading-tight text-zinc-100 md:text-5xl">
           Let's start with my name-<br /><br />
@@ -172,7 +171,7 @@ export default function About() {
           </span>
 
           <nav className="flex flex-wrap items-center gap-2" aria-label="Social and contact links">
-            {LINKS.map((l) => (
+            {LINKS.map((l) => l.href ? (
               <a
                 key={l.label}
                 href={l.href}
@@ -182,6 +181,11 @@ export default function About() {
                 {l.icon}
                 {l.label}
               </a>
+            ) : (
+              <span key={l.label} className="inline-flex items-center gap-2 rounded-md border border-orange-500/30 px-4 py-2 text-xs font-semibold tracking-wider text-orange-300">
+                {l.icon}
+                Résumé unavailable
+              </span>
             ))}
           </nav>
         </footer>
