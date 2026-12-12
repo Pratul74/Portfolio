@@ -1,16 +1,32 @@
-# React + Vite
+# PRATUL.DEV
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+PRATUL.DEV is a React and Vite portfolio with an animated skyline, an interactive technology matrix, a project deck, and a terminal-style contact experience.
 
-Currently, two official plugins are available:
+## Development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Install Node.js 24 and npm. From the repository root in PowerShell, run:
 
-## React Compiler
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Use the URL printed by Vite. On macOS or Linux, use `npm` in place of `npm.cmd`. The portfolio requires no application environment variables.
 
-## Expanding the Oxlint configuration
+## Build and deploy
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+From `frontend/`, run:
+
+```powershell
+npm.cmd run build
+npm.cmd run preview
+```
+
+Use the preview for local checks. Publish the contents of `frontend/dist/` to the root of an HTTPS static site. Section links such as `/#projects` use fragments and work with ordinary static file serving. Revalidate `index.html` on each visit and allow long-lived caching for fingerprinted files under `assets/`. See the [Vite static deployment guide](https://vite.dev/guide/static-deploy.html).
+
+## Contact and checks
+
+Signal Tower validates the message in the browser and prepares an email draft. **Open email app** uses a `mailto:` link. Visitors can also use the public address displayed in the form. The email application handles sending and delivery.
+
+Run `npm.cmd run lint` and `npm.cmd test` from `frontend/`. The regression suite builds and previews the site and drives a local Chromium browser. Set `CHROME_PATH` if the executable is outside the default location. Set `PORTFOLIO_EVIDENCE_DIR` to save screenshots and a JSON report.
