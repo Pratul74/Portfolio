@@ -608,7 +608,7 @@ export default function Skills3D() {
   const { R, node } = dims;
 
   return (
-    <section id="skills" className="relative isolate overflow-hidden bg-transparent py-16 text-[#ffb066] sm:py-24">
+    <section className="relative isolate overflow-hidden bg-transparent py-16 text-[#ffb066] sm:py-24">
 
       <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
         <div className="absolute inset-0" style={{ background: "transparent" }} />
