@@ -254,6 +254,18 @@ html{
   scroll-behavior: smooth;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+  .hero-entry { padding-block: 5.25rem 1.25rem; }
+  .hero-entry h1 { font-size: clamp(1.25rem, 5vw, 2.25rem); line-height: 1.25; }
+  .hero-entry p, .hero-entry ul, .hero-actions { margin-top: .75rem; }
+  .hero-entry p { font-size: 1rem; }
+  .hero-actions > * { padding-block: .625rem; }
+}
+
 body{
     margin:0;
     background:#120605;
