@@ -1,4 +1,5 @@
-import { useRef, useState, useCallback } from "react";
+import { useRef, useState, useCallback, useLayoutEffect } from "react";
+import { contactEmail } from "../../content/contact";
 
 const C = {
   bg: "#0a0405",
@@ -11,6 +12,8 @@ const C = {
 
 const MAX_LEN = 600;
 const emailOk = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+const EMPTY_DRAFT = { name: "", email: "", message: "" };
+const prefersReducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function SignalRings({ active }) {
   return (
@@ -38,51 +41,53 @@ function SignalRings({ active }) {
 function Field({ id, label, error, children }) {
   return (
     <div className="sc-field">
-      <label
-        htmlFor={id}
-        className="mb-1 flex items-center justify-between text-xs"
-        style={{ color: C.amber }}
-      >
-        <span>&gt; {label}</span>
+      <div className="mb-1 flex items-center justify-between gap-2 text-xs" style={{ color: C.amber }}>
+        <label htmlFor={id}>&gt; {label}</label>
         {error && (
-          <span role="alert" style={{ color: C.ember }}>
-            {error}
-          </span>
+          <span id={`${id}-error`} style={{ color: C.ember }}>{error}</span>
         )}
-      </label>
+      </div>
       {children}
     </div>
   );
 }
 
-export default function SignalContact({ endpoint = "" }) {
+export default function SignalContact() {
   const wrapRef = useRef(null);
   const tiltRef = useRef(null);
+  const nameRef = useRef(null);
+  const submitRef = useRef(null);
+  const mailLinkRef = useRef(null);
+  const moveFaceFocus = useRef(false);
 
-  const [values, setValues] = useState({ name: "", email: "", message: "", company: "" });
+  const [values, setValues] = useState(EMPTY_DRAFT);
   const [errors, setErrors] = useState({});
-  const [status, setStatus] = useState("idle");
-  const [flipped, setFlipped] = useState(false);
-  const [ripples, setRipples] = useState([]);
-  const [shakeKey, setShakeKey] = useState(0);
+  const [draftLink, setDraftLink] = useState("");
+  const [ripple, setRipple] = useState(null);
+  const flipped = Boolean(draftLink);
+
+  useLayoutEffect(() => {
+    if (!moveFaceFocus.current) return;
+    moveFaceFocus.current = false;
+    (flipped ? mailLinkRef : nameRef).current?.focus({ preventScroll: true });
+  }, [flipped]);
 
   const addRipple = (e) => {
+    if (prefersReducedMotion() || !e.detail) return;
     const r = e.currentTarget.getBoundingClientRect();
-    const id = Date.now();
-    setRipples((rs) => [...rs, { id, x: e.clientX - r.left, y: e.clientY - r.top, size: Math.max(r.width, r.height) * 2.2 }]);
-    setTimeout(() => setRipples((rs) => rs.filter((x) => x.id !== id)), 650);
+    setRipple({ id: e.timeStamp, x: e.clientX - r.left, y: e.clientY - r.top, size: Math.max(r.width, r.height) * 2.2 });
   };
 
   const handleMove = useCallback(
     (e) => {
-      if (flipped || status === "sending" || !tiltRef.current || !wrapRef.current) return;
-      if (e.pointerType === "touch") return;
+      if (flipped || !tiltRef.current || !wrapRef.current) return;
+      if (e.pointerType === "touch" || prefersReducedMotion()) return;
       const r = wrapRef.current.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width - 0.5;
       const y = (e.clientY - r.top) / r.height - 0.5;
       tiltRef.current.style.transform = `rotateX(${(-y * 9).toFixed(2)}deg) rotateY(${(x * 12).toFixed(2)}deg)`;
     },
-    [flipped, status]
+    [flipped]
   );
 
   const resetTilt = useCallback(() => {
@@ -90,60 +95,49 @@ export default function SignalContact({ endpoint = "" }) {
   }, []);
   const onChange = (e) => {
     const { name, value } = e.target;
-    setValues((v) => ({ ...v, [name]: name === "message" ? value.slice(0, MAX_LEN) : value }));
+    setValues((v) => ({ ...v, [name]: value }));
     if (errors[name]) setErrors((er) => ({ ...er, [name]: undefined }));
   };
 
-  const validate = () => {
-    const er = {};
-    if (values.name.trim().length < 2) er.name = "Enter your name";
-    if (!emailOk(values.email)) er.email = "Enter a valid email";
-    if (values.message.trim().length < 10) er.message = "Write at least 10 characters";
-    setErrors(er);
-    if (Object.keys(er).length) setShakeKey((k) => k + 1);
-    return Object.keys(er).length === 0;
-  };
-
-  const onSubmit = async (e) => {
-    e.preventDefault();
-    if (status === "sending" || values.company) return;
-    if (!validate()) return;
-
-    setStatus("sending");
-    try {
-      if (endpoint) {
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({
-            name: values.name,
-            email: values.email,
-            message: values.message,
-          }),
-        });
-        if (!res.ok) throw new Error("Request failed");
-      } else {
-        await new Promise((r) => setTimeout(r, 1800));
-      }
-      setStatus("sent");
-      resetTilt();
-      setTimeout(() => setFlipped(true), 450);
-    } catch {
-      setStatus("error");
-      setShakeKey((k) => k + 1);
+  const shake = () => {
+    if (!prefersReducedMotion()) {
+      submitRef.current?.animate(
+        [0, -6, 6, -4, 3, 0].map((x) => ({ translate: `${x}px` })),
+        { duration: 450 }
+      );
     }
   };
 
-  const sendAnother = () => {
-    setFlipped(false);
-    setTimeout(() => {
-      setValues({ name: "", email: "", message: "", company: "" });
-      setErrors({});
-      setStatus("idle");
-    }, 700);
+  const validate = (form) => {
+    const er = {};
+    if (values.name.trim().length < 2) er.name = "Enter your name";
+    if (!emailOk(values.email.trim())) er.email = "Enter a valid email";
+    if (values.message.trim().length < 10) er.message = "Write at least 10 characters";
+    setErrors(er);
+    const [firstError] = Object.keys(er);
+    if (!firstError) return true;
+    form.elements.namedItem(firstError)?.focus();
+    shake();
+    return false;
   };
 
-  const sending = status === "sending";
+  const onSubmit = (e) => {
+    e.preventDefault();
+    if (flipped || !validate(e.currentTarget)) return;
+
+    const subject = encodeURIComponent("PRATUL.DEV inquiry");
+    const message = values.message.trim().replace(/\r\n?|\n/g, "\r\n");
+    const body = `Name: ${values.name.trim()}\r\nReply email: ${values.email.trim()}\r\n\r\n${message}`;
+    resetTilt();
+    moveFaceFocus.current = true;
+    setDraftLink(`mailto:${contactEmail}?subject=${subject}&body=${encodeURIComponent(body.toWellFormed())}`);
+  };
+
+  const editDraft = () => {
+    moveFaceFocus.current = true;
+    setRipple(null);
+    setDraftLink("");
+  };
 
   return (
     <section
@@ -166,13 +160,10 @@ export default function SignalContact({ endpoint = "" }) {
           box-shadow: 0 0 0 1px ${C.orange}, 0 0 18px rgba(255,138,31,.35); }
         .sc-input[aria-invalid="true"] { border-color: ${C.ember}; }
         .sc-btn { transition: transform .15s, box-shadow .2s; }
-        .sc-btn:hover:not(:disabled) { transform: translateZ(46px) translateY(-2px); box-shadow: 0 8px 28px rgba(255,138,31,.45); }
-        .sc-btn:active:not(:disabled) { transform: translateZ(30px) translateY(1px); }
+        .sc-btn:hover { transform: translateZ(46px) translateY(-2px); box-shadow: 0 8px 28px rgba(255,138,31,.45); }
+        .sc-btn:active { transform: translateZ(30px) translateY(1px); }
+        .sc-flip > [inert] { pointer-events: none; }
         .sc-btn:focus-visible, .sc-link:focus-visible { outline: 2px solid ${C.amber}; outline-offset: 3px; }
-        .sc-bar { animation: sc-fill 1.8s ease-in-out forwards; }
-        @keyframes sc-fill { from { width: 0; } to { width: 92%; } }
-
-        /* --- send button animations --- */
         .sc-shine { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
         .sc-shine::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
           background: linear-gradient(100deg, transparent, rgba(255,255,255,.45), transparent);
@@ -181,49 +172,20 @@ export default function SignalContact({ endpoint = "" }) {
 
         .sc-corner { position: absolute; width: 8px; height: 8px; border: 2px solid ${C.amber};
           transition: transform .25s, opacity .25s; opacity: 0; pointer-events: none; }
-        .sc-btn:hover:not(:disabled) .sc-corner { opacity: 1; }
+        .sc-btn:hover .sc-corner { opacity: 1; transform: translate(0,0); }
         .sc-corner.tl { top: 3px; left: 3px; border-right: 0; border-bottom: 0; transform: translate(4px,4px); }
         .sc-corner.tr { top: 3px; right: 3px; border-left: 0; border-bottom: 0; transform: translate(-4px,4px); }
         .sc-corner.bl { bottom: 3px; left: 3px; border-right: 0; border-top: 0; transform: translate(4px,-4px); }
         .sc-corner.br { bottom: 3px; right: 3px; border-left: 0; border-top: 0; transform: translate(-4px,-4px); }
-        .sc-btn:hover:not(:disabled) .sc-corner { transform: translate(0,0); }
-
         .sc-plane { transition: transform .35s cubic-bezier(.4,0,.2,1); }
-        .sc-btn:hover:not(:disabled) .sc-plane { transform: translate(5px,-5px) rotate(-8deg); }
-        .sc-plane-fly { animation: sc-fly 1.1s ease-in infinite; }
-        @keyframes sc-fly {
-          0% { transform: translate(-6px,6px) scale(.8); opacity: 0; }
-          30% { opacity: 1; }
-          100% { transform: translate(18px,-18px) scale(1.1); opacity: 0; }
-        }
-
-        .sc-packets { position: absolute; left: 0; right: 0; top: 50%; height: 2px; pointer-events: none; }
-        .sc-packets i { position: absolute; top: -2px; left: -10px; width: 6px; height: 6px; background: ${C.bg};
-          animation: sc-packet 1.2s linear infinite; }
-        .sc-packets i:nth-child(2) { animation-delay: .3s; }
-        .sc-packets i:nth-child(3) { animation-delay: .6s; }
-        .sc-packets i:nth-child(4) { animation-delay: .9s; }
-        @keyframes sc-packet { from { left: -10px; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { left: 100%; opacity: 0; } }
-
-        .sc-dots::after { content: ""; animation: sc-dots 1.2s steps(1) infinite; }
-        @keyframes sc-dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+        .sc-btn:hover .sc-plane { transform: translate(5px,-5px) rotate(-8deg); }
 
         .sc-ripple { position: absolute; border-radius: 9999px; background: rgba(255,255,255,.55); pointer-events: none;
           transform: translate(-50%,-50%) scale(0); animation: sc-ripple .6s ease-out forwards; }
         @keyframes sc-ripple { to { transform: translate(-50%,-50%) scale(1); opacity: 0; } }
 
-        .sc-check path { stroke-dasharray: 26; stroke-dashoffset: 26; animation: sc-draw .45s .05s ease-out forwards; }
-        @keyframes sc-draw { to { stroke-dashoffset: 0; } }
-        .sc-pop { animation: sc-pop .4s cubic-bezier(.3,1.6,.5,1); }
-        @keyframes sc-pop { from { transform: scale(.92); } to { transform: scale(1); } }
-
-        .sc-shake { animation: sc-shake .45s; }
-        @keyframes sc-shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
-
         @media (prefers-reduced-motion: reduce) {
-          .sc-shine::after, .sc-plane-fly, .sc-packets i, .sc-dots::after, .sc-ripple, .sc-check path, .sc-pop, .sc-shake { animation: none !important; }
-          .sc-check path { stroke-dashoffset: 0; }
-          .sc-ring, .sc-caret, .sc-sweep, .sc-bar { animation: none !important; }
+          .sc-shine::after, .sc-ripple, .sc-ring, .sc-caret, .sc-sweep { animation: none !important; }
           .sc-tilt, .sc-flip { transition: none !important; }
         }
       `}</style>
@@ -247,7 +209,7 @@ export default function SignalContact({ endpoint = "" }) {
             <div
               key={z}
               aria-hidden="true"
-              className="absolute inset-0"
+              className="pointer-events-none absolute inset-0"
               style={{
                 transform: `translateZ(${z}px)`,
                 border: `1px solid ${C.dim}`,
@@ -268,7 +230,7 @@ export default function SignalContact({ endpoint = "" }) {
             <form
               onSubmit={onSubmit}
               noValidate
-              aria-hidden={flipped}
+              inert={flipped}
               className="relative overflow-hidden"
               style={{
                 backfaceVisibility: "hidden",
@@ -292,32 +254,35 @@ export default function SignalContact({ endpoint = "" }) {
                 <span className="flex items-center gap-2">
                   <span
                     className="inline-block h-2 w-2 rounded-full"
-                    style={{ background: sending ? C.amber : "#22c55e", boxShadow: `0 0 8px ${sending ? C.amber : "#22c55e"}` }}
+                    style={{ background: C.amber }}
                   />
-                  {sending ? "TRANSMITTING" : "LINE READY"}
+                  EMAIL
                 </span>
               </div>
 
               <div className="relative space-y-5 p-6 sm:p-8" style={{ transformStyle: "preserve-3d" }}>
                 <div style={{ transform: "translateZ(38px)" }}>
                   <h2 className="text-2xl font-bold sm:text-3xl" style={{ color: C.orange, textShadow: `0 0 14px rgba(255,138,31,.55)` }}>
-                    Send a message<span className="sc-caret ml-1 inline-block h-6 w-3 align-middle" style={{ background: C.orange }} />
+                    Compose a message<span aria-hidden="true" className="sc-caret ml-1 inline-block h-6 w-3 align-middle" style={{ background: C.orange }} />
                   </h2>
-                  <p className="mt-2 text-sm" style={{ color: C.dim }}>
-                    Got a project, role or idea? I reply within two days.
+                  <p className="mt-2 text-sm" style={{ color: C.amber }}>
+                    Prepare a draft for your email app, or email{" "}
+                    <a href={`mailto:${contactEmail}`} className="sc-link break-all underline underline-offset-4">{contactEmail}</a>.
                   </p>
                 </div>
 
                 <div style={{ transform: "translateZ(22px)" }} className="space-y-5">
                   <Field id="sc-name" label="name" error={errors.name}>
                     <input
+                      ref={nameRef}
                       id="sc-name"
                       name="name"
                       autoComplete="name"
                       value={values.name}
                       onChange={onChange}
-                      disabled={sending}
+                      maxLength={120}
                       aria-invalid={!!errors.name}
+                      aria-describedby={errors.name ? "sc-name-error" : undefined}
                       placeholder="Your name"
                       className="sc-input w-full px-3 py-2.5 text-sm"
                     />
@@ -331,8 +296,9 @@ export default function SignalContact({ endpoint = "" }) {
                       autoComplete="email"
                       value={values.email}
                       onChange={onChange}
-                      disabled={sending}
+                      maxLength={254}
                       aria-invalid={!!errors.email}
+                      aria-describedby={errors.email ? "sc-email-error" : undefined}
                       placeholder="you@example.com"
                       className="sc-input w-full px-3 py-2.5 text-sm"
                     />
@@ -345,8 +311,9 @@ export default function SignalContact({ endpoint = "" }) {
                       rows={5}
                       value={values.message}
                       onChange={onChange}
-                      disabled={sending}
+                      maxLength={MAX_LEN}
                       aria-invalid={!!errors.message}
+                      aria-describedby={errors.message ? "sc-message-error" : undefined}
                       placeholder="What are you building?"
                       className="sc-input w-full resize-none px-3 py-2.5 text-sm"
                     />
@@ -355,92 +322,45 @@ export default function SignalContact({ endpoint = "" }) {
                     </div>
                   </Field>
 
-                  <input
-                    name="company"
-                    value={values.company}
-                    onChange={onChange}
-                    tabIndex={-1}
-                    autoComplete="off"
-                    aria-hidden="true"
-                    className="absolute -left-[9999px] h-0 w-0 opacity-0"
-                  />
                 </div>
 
                 <div style={{ transform: "translateZ(30px)", transformStyle: "preserve-3d" }}>
                   <button
-                    key={shakeKey}
+                    ref={submitRef}
                     type="submit"
-                    disabled={sending || status === "sent"}
                     onClick={addRipple}
-                    className={`sc-btn relative w-full overflow-hidden px-6 py-3.5 text-sm font-bold disabled:cursor-wait ${
-                      shakeKey ? "sc-shake" : ""
-                    } ${status === "sent" ? "sc-pop" : ""}`}
+                    className="sc-btn relative w-full overflow-hidden px-6 py-3.5 text-sm font-bold"
                     style={{
-                      background:
-                        status === "sent"
-                          ? `linear-gradient(135deg, ${C.amber}, ${C.orange})`
-                          : `linear-gradient(135deg, ${C.orange}, ${C.ember})`,
+                      background: `linear-gradient(135deg, ${C.orange}, ${C.ember})`,
                       color: C.bg,
                       boxShadow: `0 4px 20px rgba(255,138,31,.3)`,
                     }}
                   >
-                    {status === "idle" || status === "error" ? <span className="sc-shine" /> : null}
+                    <span className="sc-shine" />
 
                     <span className="sc-corner tl" />
                     <span className="sc-corner tr" />
                     <span className="sc-corner bl" />
                     <span className="sc-corner br" />
 
-                    {sending && (
-                      <>
-                        <span className="sc-bar absolute inset-y-0 left-0" style={{ background: "rgba(10,4,5,.28)" }} />
-                        <span className="sc-packets">
-                          <i /><i /><i /><i />
-                        </span>
-                      </>
+                    {ripple && (
+                      <span key={ripple.id} className="sc-ripple" onAnimationEnd={() => setRipple(null)}
+                        style={{ left: ripple.x, top: ripple.y, width: ripple.size, height: ripple.size }} />
                     )}
 
-                    {ripples.map((r) => (
-                      <span key={r.id} className="sc-ripple" style={{ left: r.x, top: r.y, width: r.size, height: r.size }} />
-                    ))}
-
                     <span className="relative flex items-center justify-center gap-2">
-                      {status === "sent" ? (
-                        <>
-                          <svg className="sc-check" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="square">
-                            <path d="M4 12.5l5 5L20 6.5" />
-                          </svg>
-                          Sent
-                        </>
-                      ) : sending ? (
-                        <>
-                          <svg className="sc-plane-fly" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M2 21l21-9L2 3v7l15 2-15 2z" />
-                          </svg>
-                          <span className="sc-dots">Sending</span>
-                        </>
-                      ) : (
-                        <>
-                          {status === "error" ? "Try again" : "Send message"}
-                          <svg className="sc-plane" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M2 21l21-9L2 3v7l15 2-15 2z" />
-                          </svg>
-                        </>
-                      )}
+                      Prepare email draft
+                      <svg aria-hidden="true" className="sc-plane" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M2 21l21-9L2 3v7l15 2-15 2z" />
+                      </svg>
                     </span>
                   </button>
-
-                  {status === "error" && (
-                    <p role="alert" className="mt-3 text-xs" style={{ color: C.ember }}>
-                      The message didn't go through. Check your connection and try again, or email me directly.
-                    </p>
-                  )}
                 </div>
               </div>
             </form>
 
             <div
-              aria-hidden={!flipped}
+              inert={!flipped}
               className="absolute inset-0 flex flex-col items-center justify-center gap-6 overflow-hidden px-8 text-center"
               style={{
                 backfaceVisibility: "hidden",
@@ -455,26 +375,36 @@ export default function SignalContact({ endpoint = "" }) {
               <SignalRings active={flipped} />
               <div className="relative">
                 <h3 className="text-2xl font-bold" style={{ textShadow: `0 0 14px rgba(255,138,31,.55)` }}>
-                  Message sent
+                  Email draft ready
                 </h3>
                 <p className="mt-3 text-sm" style={{ color: C.amber }}>
-                  Thanks{values.name ? `, ${values.name.split(" ")[0]}` : ""}. I'll reply to
-                  <br />
-                  <span style={{ color: C.orange }}>{values.email}</span> within two days.
+                  Open your email app to review and send the draft.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={sendAnother}
-                tabIndex={flipped ? 0 : -1}
-                className="sc-link relative px-5 py-2 text-sm transition-colors hover:bg-[rgba(255,138,31,.12)]"
-                style={{ border: `1px solid ${C.orange}`, color: C.orange }}
-              >
-                Send another message
-              </button>
+              <div className="relative flex flex-wrap justify-center gap-3">
+                <a
+                  ref={mailLinkRef}
+                  href={draftLink || undefined}
+                  className="sc-link inline-flex min-h-11 items-center px-5 py-2 text-sm font-bold hover:brightness-110"
+                  style={{ background: `linear-gradient(135deg, ${C.orange}, ${C.ember})`, color: C.bg }}
+                >
+                  Open email app
+                </a>
+                <button
+                  type="button"
+                  onClick={editDraft}
+                  className="sc-link min-h-11 px-5 py-2 text-sm transition-colors hover:bg-[rgba(255,138,31,.12)]"
+                  style={{ border: `1px solid ${C.orange}`, color: C.orange }}
+                >
+                  Edit draft
+                </button>
+              </div>
             </div>
           </div>
         </div>
+      </div>
+      <div className="sr-only" role="status">
+        {flipped ? "Email draft ready" : ""}
       </div>
     </section>
   );
