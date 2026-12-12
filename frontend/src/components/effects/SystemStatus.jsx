@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import Modal from "../ui/Modal";
 
 const nodes = [
   { icon: "🌐", title: "Browser", subtitle: "Client" },
@@ -15,6 +15,7 @@ function StatusPanel({ onClose }) {
   const [activeNode, setActiveNode] = useState(0);
 
   useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const interval = setInterval(() => {
       setActiveNode((prev) => (prev + 1) % nodes.length);
     }, 800);
@@ -26,9 +27,11 @@ function StatusPanel({ onClose }) {
       <div className="flex items-center justify-between border-b border-orange-600 px-5 py-3">
         <h2 className="text-sm font-bold tracking-wide">SYSTEM STATUS</h2>
         <button
+          type="button"
+          data-initial-focus
           onClick={onClose}
           aria-label="Close system status"
-          className="text-sm text-orange-500 transition hover:text-white"
+          className="min-h-11 min-w-11 text-sm text-orange-500 transition hover:text-white focus-visible:outline-2 focus-visible:outline-orange-300"
         >
           [X]
         </button>
@@ -57,7 +60,7 @@ function StatusPanel({ onClose }) {
             {index !== nodes.length - 1 && (
               <div className="relative ml-[21px] h-6 border-l-2 border-dashed border-orange-700">
                 {activeNode === index && (
-                  <div className="absolute left-[-7px] top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-orange-500 shadow-[0_0_12px_#f97316] animate-bounce" />
+                  <div className="absolute left-[-7px] top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-orange-500 shadow-[0_0_12px_#f97316] motion-safe:animate-bounce" />
                 )}
               </div>
             )}
@@ -66,16 +69,12 @@ function StatusPanel({ onClose }) {
       </div>
 
       <div className="border-t border-orange-600 px-5 py-4">
-        <h3 className="mb-3 text-sm text-orange-500">SERVICES</h3>
+        <h3 className="mb-3 text-sm text-orange-500">ILLUSTRATIVE SERVICES</h3>
 
         <div className="space-y-2 text-sm">
           {services.map((name) => (
             <div key={name} className="flex items-center justify-between">
               <span>{name}</span>
-              <span className="flex items-center gap-2 text-green-400">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-green-400" />
-                Healthy
-              </span>
             </div>
           ))}
         </div>
@@ -84,47 +83,31 @@ function StatusPanel({ onClose }) {
   );
 }
 
-export function SystemStatusModal({ open, onClose }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="System status"
+function SystemStatusModal({ onClose }) {
+  return (
+    <Modal
+      label="System status"
+      onClose={onClose}
+      className="open:grid place-items-center overflow-auto bg-black/70 p-4 backdrop-blur-sm"
     >
-      <div className="w-full max-w-md text-white" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-md text-white">
         <StatusPanel onClose={onClose} />
       </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
 
-export function SysButton({ onClick }) {
+function SysButton({ onClick }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="flex items-center gap-2 border border-orange-900 bg-orange-950/40 px-3 py-1.5 font-mono text-xs text-orange-400 transition hover:border-orange-500"
+      className="flex min-h-11 items-center gap-2 border border-orange-900 bg-orange-950/40 px-3 py-1.5 font-mono text-xs text-orange-400 transition hover:border-orange-500 focus-visible:outline-2 focus-visible:outline-orange-300"
       aria-label="Open system status"
     >
       <span className="relative flex h-2 w-2">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" />
+        <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-orange-400 opacity-75" />
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-orange-500" />
       </span>
       SYS
     </button>
@@ -136,7 +119,7 @@ export default function SystemStatus() {
   return (
     <>
       <SysButton onClick={() => setOpen(true)} />
-      <SystemStatusModal open={open} onClose={() => setOpen(false)} />
+      {open && <SystemStatusModal onClose={() => setOpen(false)} />}
     </>
   );
 }
