@@ -1,13 +1,11 @@
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import Modal from "../ui/Modal";
 import {
   Activity,
   ChevronLeft,
   ChevronRight,
-  Code2,
   Cpu,
   Database,
-  ExternalLink,
   Layers,
   LayoutGrid,
   RotateCw,
@@ -64,8 +62,6 @@ const PROJECTS = [
       { label: "P99 LATENCY", display: "-30%", value: 70 },
       { label: "UPTIME", display: "99.98%", value: 99 },
     ],
-    demoUrl: "#",
-    repoUrl: "#",
   },
   {
     id: "MOD 02",
@@ -99,8 +95,6 @@ const PROJECTS = [
       { label: "CACHE HIT RATE", display: "82%", value: 82 },
       { label: "FALLBACK SUCCESS", display: "99.5%", value: 99 },
     ],
-    demoUrl: "#",
-    repoUrl: "#",
   },
   {
     id: "MOD 03",
@@ -134,8 +128,6 @@ const PROJECTS = [
       { label: "RETRY SUCCESS", display: "97%", value: 97 },
       { label: "WORKER IDLE", display: "6%", value: 12 },
     ],
-    demoUrl: "#",
-    repoUrl: "#",
   },
   {
     id: "MOD 04",
@@ -169,8 +161,6 @@ const PROJECTS = [
       { label: "BILLING ACCURACY", display: "100%", value: 100 },
       { label: "API COVERAGE", display: "94%", value: 94 },
     ],
-    demoUrl: "#",
-    repoUrl: "#",
   },
   {
     id: "MOD 05",
@@ -204,8 +194,6 @@ const PROJECTS = [
       { label: "END-TO-END", display: "< 3s", value: 90 },
       { label: "DATA LOSS", display: "0", value: 100 },
     ],
-    demoUrl: "#",
-    repoUrl: "#",
   },
   {
     id: "MOD 06",
@@ -239,8 +227,6 @@ const PROJECTS = [
       { label: "QUERY TIME", display: "120ms", value: 80 },
       { label: "DOCS INDEXED", display: "2M", value: 70 },
     ],
-    demoUrl: "#",
-    repoUrl: "#",
   },
 ];
 
@@ -262,7 +248,6 @@ const HINTS = {
 // pixel-notched card corners (Tailwind arbitrary property)
 const NOTCH =
   "[clip-path:polygon(0_8px,4px_8px,4px_4px,8px_4px,8px_0,calc(100%_-_8px)_0,calc(100%_-_8px)_4px,calc(100%_-_4px)_4px,calc(100%_-_4px)_8px,100%_8px,100%_calc(100%_-_8px),calc(100%_-_4px)_calc(100%_-_8px),calc(100%_-_4px)_calc(100%_-_4px),calc(100%_-_8px)_calc(100%_-_4px),calc(100%_-_8px)_100%,8px_100%,8px_calc(100%_-_4px),4px_calc(100%_-_4px),4px_calc(100%_-_8px),0_calc(100%_-_8px))]";
-const noop = () => {};
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const frontPos = (angle) => (((Math.round(-angle / STEP) % N) + N) % N);
@@ -280,6 +265,7 @@ function rng(seed) {
 
 
 function Skyline({ seed, accent }) {
+  const gradientId = useId();
   const shapes = useMemo(() => {
     const r = rng(seed * 9973 + 17);
     const out = { blds: [], wins: [] };
@@ -302,12 +288,12 @@ function Skyline({ seed, accent }) {
   return (
     <svg viewBox="0 0 120 56" preserveAspectRatio="xMidYMax slice" shapeRendering="crispEdges" className="absolute inset-0 h-full w-full">
       <defs>
-        <linearGradient id={`sky${seed}`} x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#0a0405" />
           <stop offset="1" stopColor={accent} stopOpacity=".38" />
         </linearGradient>
       </defs>
-      <rect width="120" height="56" fill={`url(#sky${seed})`} />
+      <rect width="120" height="56" fill={`url(#${gradientId})`} />
       <circle cx="98" cy="14" r="7" fill={accent} opacity=".9" />
       <circle cx="101" cy="12" r="6.5" fill="#12070a" />
       {shapes.blds.map((b, i) => (
@@ -414,7 +400,7 @@ function Pips({ count, color }) {
 
 
 const TCGCard = memo(function TCGCard({
-  p, idx, t, o, w, h, placed = true, slow, delay = 0, hot, tiltable, floating, compact, isTop, onActivate, onHover,
+  p, idx, t, o, w, h, placed = true, slow, delay = 0, hot, tiltable, floating, compact, isTop, tabStop, onActivate, onHover,
 }) {
   const tilt = useRef(null);
   const r = RARITY[p.rarity];
@@ -439,7 +425,7 @@ const TCGCard = memo(function TCGCard({
   };
   const onLeave = () => {
     if (tilt.current) tilt.current.style.transform = "rotateX(0deg) rotateY(0deg)";
-    onHover(null);
+    onHover?.(null);
   };
 
   const wrapStyle = placed
@@ -454,7 +440,7 @@ const TCGCard = memo(function TCGCard({
         pointerEvents: o === 0 ? "none" : "auto",
         cursor: "pointer",
       }
-    : { position: "relative", width: w, height: h, transformStyle: "preserve-3d", cursor: "pointer" };
+    : { position: "relative", width: w, height: h, transformStyle: "preserve-3d" };
 
   const face = { backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", opacity: o, transition: "opacity .5s" };
   const border =
@@ -466,14 +452,21 @@ const TCGCard = memo(function TCGCard({
     <div
       className="group"
       style={wrapStyle}
-      role="button"
-      aria-label={`${p.title}, ${r.label} card`}
       onPointerMove={onMove}
-      onPointerEnter={() => onHover(idx)}
+      onPointerEnter={() => onHover?.(idx)}
       onPointerLeave={onLeave}
-      onClick={() => onActivate(idx)}
     >
-      <div className={floating ? "animate-pj-float motion-reduce:animate-none" : undefined} style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d" }}>
+      {onActivate && (
+        <button
+          type="button"
+          disabled={o === 0}
+          tabIndex={tabStop ? 0 : -1}
+          aria-label={`${p.title}, ${r.label} card`}
+          onClick={(event) => onActivate(idx, event.detail === 0)}
+          className="absolute inset-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ffb000]"
+        />
+      )}
+      <div aria-hidden="true" className={`pointer-events-none ${floating ? "animate-pj-float motion-reduce:animate-none" : ""}`} style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d" }}>
         <div ref={tilt} style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d", transition: "transform .15s ease-out" }}>
           <div className="absolute inset-0" style={face}>
             <div
@@ -591,8 +584,6 @@ const TCGCard = memo(function TCGCard({
 function ProjectModal({ index, onClose, onStep }) {
   const p = PROJECTS[index];
   const r = RARITY[p.rarity];
-  const panelRef = useRef(null);
-  const closeRef = useRef(null);
   const [armed, setArmed] = useState(false);
   const typed = useTypewriter(p.desc, 12);
 
@@ -602,48 +593,21 @@ function ProjectModal({ index, onClose, onStep }) {
     return () => clearTimeout(id);
   }, [index]);
 
-  useEffect(() => {
-    const prev = document.activeElement;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      prev?.focus?.();
-    };
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowRight") onStep(1);
-      else if (e.key === "ArrowLeft") onStep(-1);
-      else if (e.key === "Tab" && panelRef.current) {
-        const f = panelRef.current.querySelectorAll("a[href],button:not([disabled])");
-        if (!f.length) return;
-        const first = f[0];
-        const last = f[f.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, onStep]);
-
   const meta = [["ROLE", p.role], ["YEAR", p.year], ["TYPE", p.type], ["VERSION", `v${p.version}`], ["STATUS", p.status], ["RARITY", r.label]];
 
-  return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={p.title}>
-      <div className="animate-pj-fade motion-reduce:animate-none absolute inset-0 bg-black/85 backdrop-blur-sm" onClick={onClose} />
+  return (
+    <Modal
+      label={p.title}
+      onClose={onClose}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        event.preventDefault();
+        onStep(event.key === "ArrowRight" ? 1 : -1);
+      }}
+      className="open:grid place-items-center p-3 sm:p-6"
+    >
+      <div className="animate-pj-fade motion-reduce:animate-none pointer-events-none absolute inset-0 bg-black/85 backdrop-blur-sm" />
       <div
-        ref={panelRef}
-        key={p.id}
         className="animate-pj-crt-on motion-reduce:animate-none relative max-h-[92vh] w-full max-w-5xl overflow-y-auto bg-[#0b0605]"
         style={{ boxShadow: `0 0 0 2px ${p.accent}, 0 0 0 6px #0b0605, 0 0 0 8px ${p.accent}66, 0 0 70px ${p.accent}44` }}
       >
@@ -654,7 +618,8 @@ function ProjectModal({ index, onClose, onStep }) {
             CARD_INSPECTOR // {p.id.replace(" ", "_")}.EXE
           </span>
           <button
-            ref={closeRef}
+            type="button"
+            data-initial-focus
             onClick={onClose}
             className="font-arcade flex items-center gap-2 border border-[#ff3d2e] bg-[#2a0d0a] px-2.5 py-1.5 text-[8px] text-[#ffd9c9] hover:bg-[#ff3d2e] hover:text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb000]"
           >
@@ -666,7 +631,7 @@ function ProjectModal({ index, onClose, onStep }) {
 
           <div className="flex flex-col items-center gap-5">
             <div key={`card-${p.id}`} className="animate-pj-flip motion-reduce:animate-none" style={{ perspective: 1200, transformStyle: "preserve-3d" }}>
-              <TCGCard p={p} idx={index} t="none" o={1} w={250} h={375} placed={false} tiltable isTop onActivate={noop} onHover={noop} />
+              <TCGCard p={p} idx={index} t="none" o={1} w={250} h={375} placed={false} tiltable isTop />
             </div>
             <dl className="w-full border border-[#3a1808] bg-[#080403] p-3">
               {meta.map(([k, v]) => (
@@ -765,22 +730,7 @@ function ProjectModal({ index, onClose, onStep }) {
             </div>
 
             <div className="flex flex-wrap gap-2.5">
-              <a
-                href={p.demoUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="font-arcade flex flex-1 items-center justify-center gap-2 bg-[#ff6a00] px-3 py-3 text-[9px] text-black transition-colors hover:bg-[#ffb000] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb000]"
-              >
-                <ExternalLink className="h-4 w-4" /> LIVE DEMO
-              </a>
-              <a
-                href={p.repoUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="font-arcade flex flex-1 items-center justify-center gap-2 border border-[#ff6a00] px-3 py-3 text-[9px] text-[#ffb066] transition-colors hover:bg-[#ff6a00]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb000]"
-              >
-                <Code2 className="h-4 w-4" /> SOURCE CODE
-              </a>
+              <p className="font-tech flex flex-1 items-center border border-[#5a2410] px-3 py-3 text-xs text-[#c9906a]">Demo and source links unavailable</p>
               <button onClick={() => onStep(-1)} className="font-arcade flex items-center justify-center gap-1 border border-[#5a2410] px-4 py-3 text-[8px] text-[#c9906a] hover:border-[#ff6a00] hover:text-[#ffb066]">
                 <ChevronLeft className="h-3.5 w-3.5" /> PREV
               </button>
@@ -791,8 +741,7 @@ function ProjectModal({ index, onClose, onStep }) {
           </div>
         </div>
       </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
 
@@ -803,6 +752,7 @@ export default function ProjectsDeck() {
   const audio = useRef(null);
   const busy = useRef(false);
   const dealT = useRef(null);
+  const cycleTimer = useRef(null);
   const dealtOnce = useRef(false);
   const drag = useRef({ down: false, x: 0, start: 0, moved: 0 });
 
@@ -894,7 +844,7 @@ export default function ProjectsDeck() {
     };
     if (L.mode === "stack" && dir > 0) {
       setFlyId(L.order[0]);
-      setTimeout(done, 320);
+      cycleTimer.current = setTimeout(done, 320);
     } else done();
     beep("sawtooth", 200, 380, 0.07, 0.04);
   }, [beep, stepRing]);
@@ -905,8 +855,12 @@ export default function ProjectsDeck() {
     else if (L.mode === "ring") goRing(L.order.indexOf(id));
   }, [goRing]);
 
-  const activate = useCallback((id) => {
+  const activate = useCallback((id, keyboard) => {
     const L = live.current;
+    if (keyboard) {
+      openCard(id);
+      return;
+    }
     if (drag.current.moved > 6) return;
     if (L.mode === "stack") {
       if (L.order[0] === id) changeMode("fan");
@@ -927,12 +881,10 @@ export default function ProjectsDeck() {
   }, [beep]);
 
   const stepModal = useCallback((dir) => {
-    setOpenIdx((i) => {
-      const n = (i + dir + N) % N;
-      focusCard(n);
-      return n;
-    });
-  }, [focusCard]);
+    const next = (openIdx + dir + N) % N;
+    focusCard(next);
+    setOpenIdx(next);
+  }, [focusCard, openIdx]);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -965,6 +917,7 @@ export default function ProjectsDeck() {
     return () => {
       io.disconnect();
       clearTimeout(dealT.current);
+      clearTimeout(cycleTimer.current);
     };
   }, [beep]);
 
@@ -1027,6 +980,7 @@ export default function ProjectsDeck() {
   const focusId = mode === "ring" ? order[frontPos(ringAngle)] : hoverId !== null ? hoverId : order[0];
 
   const onStageKey = (e) => {
+    if (e.target !== e.currentTarget) return;
     const L = live.current;
     if (e.key === "ArrowRight") { e.preventDefault(); cycle(1); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); cycle(-1); }
@@ -1081,7 +1035,7 @@ export default function ProjectsDeck() {
   const fr = RARITY[focus.rarity];
 
   return (
-    <section id="projects" className="relative isolate overflow-hidden py-16 text-[#ffb066] sm:py-24">
+    <section className="relative isolate overflow-hidden py-16 text-[#ffb066] sm:py-24">
 
       <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true" style={{ WebkitMaskImage: EDGE_FADE, maskImage: EDGE_FADE }}>
         <div className="absolute inset-0" style={{ background: "radial-gradient(60% 50% at 50% 55%, rgba(255,90,20,.14), transparent 70%)" }} />
@@ -1176,6 +1130,7 @@ export default function ProjectsDeck() {
                     floating={dealt && mode === "stack" && pos === 0 && hoverId !== idx && !reducedMotion()}
                     compact={small}
                     isTop={mode === "ring" ? pos === ringFront : pos === 0}
+                    tabStop={mode === "fan" || mode === "grid" || tiltable}
                     onActivate={activate}
                     onHover={setHoverId}
                   />
@@ -1185,7 +1140,7 @@ export default function ProjectsDeck() {
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-[#5a2410] bg-[#0d0605]/90 px-3 py-2.5 backdrop-blur">
+        <div className="relative z-10 mt-4 flex flex-wrap items-center justify-between gap-3 border border-[#5a2410] bg-[#0d0605]/90 px-3 py-2.5 backdrop-blur">
           <div className="flex min-w-0 items-center gap-3">
             <span className="animate-pj-blink motion-reduce:animate-none inline-block h-2.5 w-2.5 shrink-0" style={{ background: focus.accent }} />
             <div className="min-w-0">
@@ -1203,10 +1158,11 @@ export default function ProjectsDeck() {
               <button
                 key={k}
                 type="button"
+                aria-label={`${label} layout`}
                 aria-pressed={mode === k}
                 title={`${label} layout [${i + 1}]`}
                 onClick={() => changeMode(k)}
-                className={`font-arcade flex items-center gap-1.5 border px-2.5 py-2 text-[8px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb000] ${
+                className={`font-arcade flex min-h-11 min-w-11 items-center justify-center gap-1.5 border px-2.5 py-2 text-[8px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb000] sm:min-h-0 sm:min-w-0 ${
                   mode === k ? "border-[#ff6a00] bg-[#ff6a00] text-black" : "border-[#5a2410] bg-[#150a07] text-[#ffb066] hover:border-[#ff6a00]"
                 }`}
               >
@@ -1240,7 +1196,7 @@ function HudBtn({ label, onClick, children }) {
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="flex h-8 w-8 items-center justify-center border border-[#5a2410] bg-[#150a07] text-[#ffb066] transition-colors hover:border-[#ff6a00] hover:bg-[#ff6a00]/15 active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb000]"
+      className="flex size-11 items-center justify-center border border-[#5a2410] bg-[#150a07] text-[#ffb066] transition-colors hover:border-[#ff6a00] hover:bg-[#ff6a00]/15 active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb000] sm:size-8"
     >
       {children}
     </button>
