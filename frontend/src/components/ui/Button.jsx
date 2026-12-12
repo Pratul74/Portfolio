@@ -3,32 +3,38 @@ export default function Button({
     href,
     primary = false,
 }) {
+    const Element = href ? "a" : "span";
     return (
-        <a
+        <Element
             href={href}
             className={`
                 pixel
                 inline-flex
+                min-h-11
+                max-w-full
                 items-center
                 justify-center
-                px-10
-                py-4
-                font-mono
+                px-4
+                py-3
+                sm:px-10
+                sm:py-4
                 uppercase
-                tracking-[0.25em]
-                text-lg
+                tracking-wider
+                text-[10px]
+                sm:text-sm
                 border-2
-                transition-all
+                transition-colors
                 duration-200
+                focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-300
 
                 ${
                     primary
-                        ? "pixel bg-orange-600 text-black border-orange-600 hover:bg-orange-500"
-                        : "pixel border-orange-600 text-orange-500 hover:bg-orange-600 hover:text-black"
+                        ? "bg-orange-600 text-black border-orange-600 hover:bg-orange-500"
+                        : "border-orange-600/50 text-orange-300"
                 }
             `}
         >
             {children}
-        </a>
+        </Element>
     );
 }
